@@ -1,0 +1,152 @@
+spawn-at-startup "ashell"
+
+hotkey-overlay {
+    hide-not-bound
+}
+
+// Start in the normal layout even when a client restores a maximized window.
+window-rule {
+    open-maximized-to-edges false
+}
+
+// Tiled clients can drop their shadows and fit the tile instead of snapping
+// to whole character cells. Floating windows keep their usual decorations.
+window-rule {
+    match is-floating=false
+    tiled-state true
+}
+
+// Niri's Mod is Super on a native session, including the KVM guest.
+binds {
+    Mod+Return repeat=false hotkey-overlay-title="Open a terminal" { spawn "desktop-terminal" "foot"; }
+    Mod+Alt+Return repeat=false hotkey-overlay-title="Open tmux" { spawn "desktop-terminal" "tmux"; }
+    Mod+Ctrl+Return repeat=false hotkey-overlay-title="Open or focus Herdr" { spawn "desktop-terminal" "herdr"; }
+    Mod+Alt+K repeat=false hotkey-overlay-title="Search tmux shortcuts" { spawn "terminal-shortcuts" "tmux"; }
+    Mod+Ctrl+K repeat=false hotkey-overlay-title="Search Herdr shortcuts" { spawn "terminal-shortcuts" "herdr"; }
+    Mod+D repeat=false hotkey-overlay-title="Search apps and actions" { spawn "desktop-menu"; }
+    Mod+Alt+Space repeat=false hotkey-overlay-title="Run an application" { spawn "desktop-menu" "--provider" "desktopapplications"; }
+    Mod+Shift+F repeat=false hotkey-overlay-title="Open COSMIC Files" { spawn "cosmic-files"; }
+    Mod+Alt+Shift+F repeat=false hotkey-overlay-title="Open files in the terminal directory" { spawn "desktop-terminal" "files"; }
+    Mod+Shift+Return repeat=false hotkey-overlay-title="Open Firefox" { spawn "firefox"; }
+    Mod+Shift+Alt+B repeat=false hotkey-overlay-title="Open a private window" { spawn "firefox" "--private-window"; }
+    Mod+Shift+N repeat=false hotkey-overlay-title="Open text editor" { spawn "cosmic-edit"; }
+    Mod+Shift+Q repeat=false hotkey-overlay-title="Open calculator" { spawn "gnome-calculator"; }
+    Mod+Shift+T repeat=false hotkey-overlay-title="Monitor system activity" { spawn "foot" "btm"; }
+    Mod+Ctrl+E repeat=false hotkey-overlay-title="Copy an emoji" { spawn "desktop-menu" "--provider" "symbols"; }
+    Mod+U repeat=false hotkey-overlay-title="System Updates" { spawn "nixos-updates"; }
+    Mod+Escape repeat=false hotkey-overlay-title="System menu" { spawn "desktop-menu" "--provider" "menus:system"; }
+    Mod+Ctrl+L repeat=false hotkey-overlay-title="Lock the screen" { spawn "swaylock"; }
+    Mod+Shift+Space repeat=false hotkey-overlay-title="Toggle the bar" { spawn "ashell" "msg" "toggle-visibility"; }
+    Mod+K repeat=false { show-hotkey-overlay; }
+
+    // Niri shows the titled binding above when an action has several keys.
+    Mod+E repeat=false { spawn "cosmic-files"; }
+    Mod+B repeat=false { spawn "firefox"; }
+    Mod+Shift+B repeat=false { spawn "firefox"; }
+    Mod+Shift+L repeat=false { spawn "swaylock"; }
+    XF86Calculator repeat=false { spawn "gnome-calculator"; }
+    Mod+Shift+Slash repeat=false { show-hotkey-overlay; }
+
+    // Ashell controls the devices and shows the on-screen indicators.
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "ashell" "msg" "volume-up"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "ashell" "msg" "volume-down"; }
+    XF86AudioMute allow-when-locked=true repeat=false { spawn "ashell" "msg" "volume-toggle-mute"; }
+    XF86AudioMicMute repeat=false { spawn "ashell" "msg" "microphone-toggle-mute"; }
+    XF86MonBrightnessUp allow-when-locked=true { spawn "ashell" "msg" "brightness-up"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "ashell" "msg" "brightness-down"; }
+
+    XF86AudioPlay repeat=false { spawn "playerctl" "play-pause"; }
+    XF86AudioPause repeat=false { spawn "playerctl" "pause"; }
+    XF86AudioNext repeat=false { spawn "playerctl" "next"; }
+    XF86AudioPrev repeat=false { spawn "playerctl" "previous"; }
+
+    Mod+Ctrl+C repeat=false hotkey-overlay-title="Capture menu" { spawn "desktop-menu" "--provider" "menus:capture"; }
+    Print hotkey-overlay-title="Screenshot region (Ctrl: screen, Alt: window)" { screenshot; }
+    Mod+Ctrl+Alt+C { screenshot; }
+    Ctrl+Print { screenshot-screen; }
+    Alt+Print { screenshot-window; }
+    Mod+Print repeat=false hotkey-overlay-title="Copy a colour (hex)" { spawn "desktop-copy" "colour"; }
+    Mod+Ctrl+Print repeat=false hotkey-overlay-title="Copy text from a region" { spawn "desktop-copy" "text"; }
+
+    Mod+Q repeat=false { close-window; }
+    Mod+W repeat=false { close-window; }
+    Mod+Space repeat=false { toggle-overview; }
+    Mod+T repeat=false { toggle-window-floating; }
+    Mod+F repeat=false hotkey-overlay-title="Toggle fullscreen" { fullscreen-window; }
+    Mod+Alt+F repeat=false { maximize-column; }
+    Mod+M repeat=false { maximize-window-to-edges; }
+    Mod+G repeat=false { toggle-column-tabbed-display; }
+    Mod+Alt+Left hotkey-overlay-title="Group or separate (Left / Right)" { consume-or-expel-window-left; }
+    Mod+Alt+Right hotkey-overlay-title=null { consume-or-expel-window-right; }
+    Mod+Alt+Tab { focus-window-down-or-top; }
+    Mod+Alt+Shift+Tab { focus-window-up-or-bottom; }
+
+    Mod+Left { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up { focus-window-or-workspace-up; }
+    Mod+Down { focus-window-or-workspace-down; }
+    Mod+Shift+Left { move-column-left; }
+    Mod+Shift+Right { move-column-right; }
+    Mod+Shift+Up { move-window-up-or-to-workspace-up; }
+    Mod+Shift+Down { move-window-down-or-to-workspace-down; }
+
+    // Use Niri's built-in one-third, half and two-thirds presets.
+    Mod+R hotkey-overlay-title="Cycle column widths (Shift: reverse)" { switch-preset-column-width; }
+    Mod+Shift+R { switch-preset-column-width-back; }
+    Mod+Ctrl+Shift+R { switch-preset-window-height; }
+    Mod+Ctrl+R { reset-window-height; }
+
+    // UK + is Shift+Equal. Use Ctrl for height so = and + work alike.
+    Mod+Minus { set-column-width "-100"; }
+    Mod+Equal { set-column-width "+100"; }
+    Mod+Shift+Equal { set-column-width "+100"; }
+    Mod+Plus { set-column-width "+100"; }
+    Mod+KP_Subtract { set-column-width "-100"; }
+    Mod+KP_Add { set-column-width "+100"; }
+    Mod+Ctrl+Minus { set-window-height "-100"; }
+    Mod+Ctrl+Equal { set-window-height "+100"; }
+    Mod+Ctrl+Shift+Equal { set-window-height "+100"; }
+    Mod+Ctrl+Plus { set-window-height "+100"; }
+    Mod+Ctrl+KP_Subtract { set-window-height "-100"; }
+    Mod+Ctrl+KP_Add { set-window-height "+100"; }
+
+    // Alt+Tab remains Niri's recent-window switcher. Workspaces are dynamic.
+    Mod+Tab { focus-workspace-down; }
+    Mod+Shift+Tab { focus-workspace-up; }
+    Mod+Ctrl+Tab { focus-workspace-previous; }
+    Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
+    Mod+WheelScrollUp cooldown-ms=150 { focus-workspace-up; }
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
+    Mod+0 { focus-workspace 10; }
+    Mod+Shift+1 { move-window-to-workspace 1; }
+    Mod+Shift+2 { move-window-to-workspace 2; }
+    Mod+Shift+3 { move-window-to-workspace 3; }
+    Mod+Shift+4 { move-window-to-workspace 4; }
+    Mod+Shift+5 { move-window-to-workspace 5; }
+    Mod+Shift+6 { move-window-to-workspace 6; }
+    Mod+Shift+7 { move-window-to-workspace 7; }
+    Mod+Shift+8 { move-window-to-workspace 8; }
+    Mod+Shift+9 { move-window-to-workspace 9; }
+    Mod+Shift+0 { move-window-to-workspace 10; }
+
+    Ctrl+Alt+Tab { focus-monitor-next; }
+    Ctrl+Alt+Shift+Tab { focus-monitor-previous; }
+    Mod+Ctrl+Shift+Left { move-window-to-monitor-left; }
+    Mod+Ctrl+Shift+Right { move-window-to-monitor-right; }
+    Mod+Ctrl+Shift+Up { move-window-to-monitor-up; }
+    Mod+Ctrl+Shift+Down { move-window-to-monitor-down; }
+    Mod+Alt+Shift+Left { move-workspace-to-monitor-left; }
+    Mod+Alt+Shift+Right { move-workspace-to-monitor-right; }
+    Mod+Alt+Shift+Up { move-workspace-to-monitor-up; }
+    Mod+Alt+Shift+Down { move-workspace-to-monitor-down; }
+
+    Mod+Shift+E repeat=false hotkey-overlay-title="Log out" { spawn "desktop-session" "logout"; }
+}

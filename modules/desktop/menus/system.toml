@@ -1,0 +1,31 @@
+name = "system"
+name_pretty = "System"
+parent = "desktop"
+fixed_order = true
+priority = ["text", "keywords"]
+action = "niri msg action spawn -- %VALUE%"
+
+[[entries]]
+text = "Lock session"
+subtext = "Super + Ctrl + L"
+icon = "system-lock-screen-symbolic"
+value = "swaylock"
+
+[[entries]]
+text = "Log out…"
+subtext = "Super + Shift + E"
+icon = "system-log-out-symbolic"
+keywords = ["logout", "sign out"]
+value = "desktop-session logout"
+
+[[entries]]
+text = "Restart…"
+icon = "system-reboot-symbolic"
+keywords = ["reboot"]
+value = "desktop-session restart"
+
+[[entries]]
+text = "Shut down…"
+icon = "system-shutdown-symbolic"
+keywords = ["poweroff", "shutdown"]
+value = "desktop-session shutdown"

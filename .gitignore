@@ -1,0 +1,17 @@
+/result
+/result-*
+/platform.tar
+/hardware-configuration.nix
+/personal/
+*.bundle
+.env
+.env.*
+*.qcow2
+*.iso
+*.raw
+*.img
+*.pem
+*.key
+*.private
+*.pub
+*.known_hosts
