@@ -87,6 +87,11 @@ in
     checkAge = stock.systemd.services.nixos-upgrade-check.script;
   } (builtins.readFile ./updates.sh);
 
+  releases = base.pkgs.runCommandLocal "check-signed-configuration-releases" {
+    nativeBuildInputs = with base.pkgs; [ gitMinimal openssh util-linux ];
+    updater = ../modules/update-config.sh;
+  } (builtins.readFile ./config-releases.sh);
+
   upgradeFlags = base.pkgs.writeText "upgrade-flags"
     (base.pkgs.lib.concatLines stock.system.autoUpgrade.flags);
 

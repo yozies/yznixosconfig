@@ -13,7 +13,7 @@ in
     (pkgs.writeShellApplication {
       name = "nixos-update-config";
       runtimeInputs = with pkgs; [
-        coreutils diffutils config.programs.git.package gnutar util-linux
+        coreutils diffutils config.programs.git.package gawk gnutar openssh util-linux
         config.nix.package config.systemd.package config.system.build.nixos-rebuild
       ];
       runtimeEnv = {

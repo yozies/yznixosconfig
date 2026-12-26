@@ -5,6 +5,7 @@ Both use a manually unlocked LUKS2 disk, Btrfs, signed Limine and daily
 [updates](#updates-and-recovery) with manual reboots. Each machine owns
 its hardware, accounts, policy and `/etc/nixos` configuration. Daily updates
 use root's channels and need no Git checkout or GitHub credentials.
+All four machine types can opt into [signed configuration releases](modules/recipes.md#configuration-updates).
 
 ## Install
 
@@ -84,7 +85,7 @@ An installed machine has a local copy at `/etc/nixos/modules/recipes.md`.
 | [modules/desktop/desktop-session.sh](modules/desktop/desktop-session.sh) | Confirm logout, restart or shutdown |
 | [modules/desktop/security.sh](modules/desktop/security.sh) | Live security checks and service isolation scores in Walker |
 | [modules/desktop/updates.sh](modules/desktop/updates.sh) | Walker menu for software and configuration updates |
-| [modules/update-config.sh](modules/update-config.sh) | Full update, optional Git sources and trial activation |
+| [modules/update-config.sh](modules/update-config.sh) | Full update, signed Git releases and trial activation |
 | [modules/desktop/theme.nix](modules/desktop/theme.nix) | Tokyo Night palette, wallpaper, fonts, icons, cursor and Niri colours |
 | [modules/desktop/home.nix](modules/desktop/home.nix) | Ashell layout, shell and terminal tools, idle locking, standard folders and Stylix targets |
 | [tmux.conf](modules/desktop/tmux.conf) and [herdr.toml](modules/desktop/herdr.toml) | Shared workstation terminal controls and status bars |
@@ -127,10 +128,61 @@ evaluates both dedicated policies and a two-user desktop with one personal profi
 Both evaluate optional disk swap and Restic with an additional data disk,
 without running a backup. They reject unsafe configurations and exercise
 the update scripts in a Nix sandbox with simulated outages, a stalled
-download, a revision mismatch, delayed alerts and recovery. Builds may
-need to download dependencies. Use the
+download, a revision mismatch, delayed alerts and recovery. Disposable
+repositories and SSH keys test [release verification and rollback](tests/README.md#signed-releases).
+Builds may need to download dependencies. Use the
 [boot checks](tests/README.md#boot-checks-and-recovery) to verify actual
 disk unlock and firmware enforcement.
+
+## Developing and publishing releases
+
+Keep the workstation on its usual NixOS channel. Edit a separate Git checkout
+on any branch and run the [local checks](#local-checks) or send the working
+files to a [test machine](tests/README.md#remote-checks). You can test edits
+before committing. To try a desktop change interactively, use a disposable
+VM. Pushing a branch or merging a pull request leaves installed machines on
+their current configuration.
+
+Only a release maintainer needs a signing key. Use a dedicated SSH key for
+each repository, separate from login, deploy and Secure Boot keys. A password
+manager with an SSH agent can keep the private key in its vault. Enable
+approval for signing and export just the public key to the path below.
+
+After reviewing and testing the final commit on `main`, check that the
+working tree is clean, the commit matches the one you tested and the tagger
+identity is suitable for publication:
+
+```sh
+git status --short
+git var GIT_COMMITTER_IDENT
+git log -1
+pub="$HOME/.ssh/platform-release.pub"
+ssh-keygen -lf "$pub"
+```
+
+Choose a new `vMAJOR.MINOR.PATCH` version. Sign one annotated tag on the
+tested commit. These options apply only to this command. Ordinary commits
+and pull requests need no release signature.
+
+```sh
+version=v1.0.0
+revision=$(git rev-parse --verify 'HEAD^{commit}')
+git -c gpg.format=ssh -c user.signingkey="$pub" tag -s "$version" "$revision" -m "Release $version"
+git rev-parse --verify "refs/tags/$version"
+```
+
+Stop if signing fails. After confirming the tag, publish it explicitly:
+
+```sh
+git push origin "refs/tags/$version"
+```
+
+Provide the public key, its fingerprint, the version and the full **tag
+object ID** printed above to machine owners through an independently trusted
+channel. The commit ID is different. Never move or reuse a published tag.
+For a correction, commit the fix or revert and sign a higher version.
+The [updater](SECURITY.md#signed-configuration-releases) ignores prereleases
+such as `v1.1.0-rc.1` and follows no development branch.
 
 ## Desktop theme
 
@@ -400,16 +452,16 @@ The menu shows the last successful NixOS service run and the next scheduled
 run. Opening it doesn't start a download.
 
 - **Update everything** runs the normal NixOS and application update first.
-  Then it checks Home Manager, Stylix and any configured Git repositories,
-  including your personal profile. Review the changes and try them together.
+  Then it checks Home Manager, Stylix and signed releases from each enrolled
+  repository. Review the changes and try them together.
   Answer `y` within five minutes to keep the trial. A failed download or
   rejected trial leaves the completed software update in place.
 - **Update NixOS and applications** runs just the daily service. Foot shows
   live output. Closing Foot leaves that service running. During a run or
   pending retry, the menu offers to follow it instead.
-- **Set up configuration updates** opens the [one-time Git setup](modules/recipes.md#configuration-updates).
-  Once configured, **Update configuration only** checks those repositories
-  using the installed channels.
+- **Set up configuration updates** opens the [one-time enrolment guide](modules/recipes.md#configuration-updates).
+  **Update configuration only** verifies the latest stable releases and
+  uses the installed channels.
 - **View update log** opens the NixOS service journal. Press `q` to exit.
 - **System generations** lists the installed configurations and kernel versions.
 - **Package changes** compares the packages and sizes of retained system
@@ -458,7 +510,7 @@ Pushing to Git doesn't change a running machine.
 `nixos-version --configuration-revision` shows the deployed
 [platform archive](INSTALL.md#prepare-the-machine) commit.
 `nixos-rebuild list-generations` reports it for each generation. Moving to a new
-stable release is also a [manual step](INSTALL.md#channel-setup). Ashell
+NixOS release is a [manual step](INSTALL.md#channel-setup). Ashell
 notifies you when the kernel, modules or initrd change. Reboots are manual.
 
 ```sh

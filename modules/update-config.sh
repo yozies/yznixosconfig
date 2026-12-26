@@ -1,9 +1,13 @@
 repo=/var/lib/nixos-config
-if (( $# > 1 )) || [[ $# == 1 && $1 != --all ]]; then
-  echo "Usage: nixos-update-config [--all]" >&2
+enrol=
+if [[ $# == 3 && $1 == --enrol && ( $2 == platform || $2 == personal ) && $3 =~ ^[0-9a-f]{40}$ ]]; then
+  enrol=$2
+  expected=$3
+elif (( $# > 1 )) || [[ $# == 1 && $1 != --all ]]; then
+  echo "Usage: nixos-update-config [--all | --enrol platform|personal TAG_OBJECT_ID]" >&2
   exit 2
 fi
-if [[ $# == 0 && ! -d $repo ]]; then
+if [[ ${1-} != --all && ! -d $repo ]]; then
   echo "See Configuration updates in /etc/nixos/modules/recipes.md to set up this machine."
   exit 1
 fi
@@ -20,6 +24,91 @@ if [[ ${1-} == --all ]]; then
   echo "Updating NixOS and installed applications..."
   systemctl --verbose --output=cat start nixos-upgrade.service
   echo "NixOS and application update complete."
+fi
+
+fail() { echo "$*" >&2; exit 1; }
+
+# Git can start background maintenance. Keep both update locks in this shell.
+repo_git() { git --no-replace-objects -C "$repo" "$@" 8>&- 9>&-; }
+if [[ -e $repo || -L $repo ]]; then
+  [[ -d $repo && ! -L $repo && -O $repo && $(stat -c %a "$repo") == 700 &&
+     $(repo_git rev-parse --is-bare-repository) == true && $(repo_git rev-parse --is-shallow-repository) == false ]] ||
+    fail "Expected a root-owned, full bare repository at $repo (mode 700). See /etc/nixos/modules/recipes.md."
+fi
+
+# Select only vMAJOR.MINOR.PATCH. An invalid newest release is a hard failure.
+latest_release() {
+  repo_git ls-remote --refs --tags "$1" 'refs/tags/v*' |
+    awk -F '\trefs/tags/' '$2 ~ /^v(0|[1-9][0-9]*)([.](0|[1-9][0-9]*)){2}$/ { print $2, $1 }' |
+    LC_ALL=C sort -k1,1V | tail -n 1
+}
+
+verified_commit() {
+  local remote=$1 version=$2 tag=$3 signed name type commit
+  signed=$(repo_git -c gpg.openpgp.program=false -c gpg.x509.program=false \
+    -c gpg.ssh.program=ssh-keygen -c gpg.ssh.allowedSignersFile="$repo/$remote.allowed_signers" \
+    -c gpg.minTrustLevel=fully verify-tag --format='%(tag) %(type) %(object)' "$tag") ||
+    fail "$remote: $version requires a trusted SSH tag signature."
+  # A server can put a genuine old tag under a new ref. Check its signed name.
+  read -r name type commit <<< "$signed"
+  [[ $name == "$version" && $type == commit ]] || fail "$remote: expected a signed $version tag directly on a commit."
+  echo "$commit"
+}
+
+refUpdates=()
+releaseChanged=false
+stage_release() {
+  local remote=$1 ref=refs/nixos/accepted/$1 signers=$repo/$1.allowed_signers
+  local previous oldTag oldVersion oldType oldCommit latest version tag commit
+  # Never advertise objects from the other repository during negotiation.
+  local -a fetch=(-c fetch.negotiationAlgorithm=noop fetch)
+  repo_git remote get-url "$remote" >/dev/null || fail "$remote: missing remote."
+  [[ -f $signers && ! -L $signers && -O $signers && $(stat -c %a "$signers") == 600 ]] ||
+    fail "Expected a root-owned $signers (mode 600)."
+  if [[ -z $enrol ]]; then
+    previous=$(repo_git for-each-ref --format='%(objectname) %(tag) %(type) %(object)' "$ref")
+    read -r oldTag oldVersion oldType oldCommit <<< "$previous"
+    [[ $oldType == commit ]] || fail "$remote: missing trusted release. See /etc/nixos/modules/recipes.md."
+    fetch=(fetch --negotiation-tip="$oldCommit")
+  fi
+
+  latest=$(latest_release "$remote")
+  read -r version tag <<< "$latest"
+  [[ $tag =~ ^[0-9a-f]{40}$ ]] || fail "$remote: no stable release found."
+  if [[ -n $enrol && $tag != "$expected" ]]; then
+    fail "$remote: $version does not match the independently confirmed tag ID."
+  fi
+  repo_git -c fetch.fsckObjects=true "${fetch[@]}" --no-tags --no-recurse-submodules --refmap= \
+    "$remote" "refs/tags/$version"
+  [[ $(repo_git rev-parse --verify FETCH_HEAD) == "$tag" ]] || fail "$remote: release changed during fetch."
+
+  commit=$(verified_commit "$remote" "$version" "$tag")
+  echo "$remote: $version (commit $commit, tag $tag)"
+  if [[ -n $enrol ]]; then
+    repo_git update-ref "$ref" "$tag" ''
+    echo "Trusted starting release recorded. No system changes made."
+    return
+  fi
+  if [[ $tag != "$oldTag" ]]; then
+    if [[ $version == "$oldVersion" ]] || ! printf '%s\n' "$oldVersion" "$version" | LC_ALL=C sort -V -C; then
+      fail "$remote: refusing an older or replaced release (accepted $oldVersion)."
+    fi
+    repo_git merge-base --is-ancestor "$oldCommit" "$commit" ||
+      fail "$remote: $version does not descend from $oldVersion."
+    releaseChanged=true
+  fi
+  refUpdates+=("update $ref $tag $oldTag")
+
+  # Only export managed paths from the exact verified commit.
+  local target=$2 path
+  shift 2
+  for path in "$@"; do rm -rf -- "${target:?}/${path:?}"; done
+  repo_git archive "$commit" "$@" | tar --no-same-owner --no-same-permissions -xf - -C "$target"
+}
+
+if [[ -n $enrol ]]; then
+  stage_release "$enrol"
+  exit 0
 fi
 if [[ ! -d /etc/nixos || -L /etc/nixos || -e /etc/nixos/.git || -e /etc/nixos/flake.nix ]]; then
   echo "Expected a local /etc/nixos directory installed from an archive."
@@ -56,26 +145,15 @@ if [[ ${1-} == --all && $DESKTOP_MODULES == true ]]; then
   done
 fi
 
-# Only export managed paths. Hardware, accounts and imports stay local.
-fetch() {
-  local remote=$1 target=$2
-  shift 2
-  git -C "$repo" fetch --depth=1 --no-tags "$remote" refs/heads/main
-  git -C "$repo" --no-pager log -1 --format="$remote: %H" FETCH_HEAD
-  local path
-  for path in "$@"; do rm -rf -- "${target:?}/${path:?}"; done
-  git -C "$repo" archive FETCH_HEAD "$@" | tar --no-same-owner --no-same-permissions -xf - -C "$target"
-}
-
 if [[ -d $repo ]]; then
-  echo "Checking configuration repositories..."
-  fetch platform candidate modules
-  if git -C "$repo" remote get-url personal >/dev/null 2>&1; then
+  echo "Checking signed configuration releases..."
+  stage_release platform candidate modules
+  if repo_git remote get-url personal >/dev/null 2>&1; then
     if [[ ! -d before/personal/hosts/development || -L before/personal || -L before/personal/hosts ]]; then
       echo "Install the personal development profile first."
       exit 1
     fi
-    fetch personal candidate/personal home hosts/development
+    stage_release personal candidate/personal home hosts/development
   fi
 else
   echo "Using local configuration. Git updates are not set up."
@@ -83,7 +161,9 @@ fi
 
 upgradeSources=false
 if LESSSECURE=1 git diff --no-index -- before candidate; then
-  if ! $upgradeChannels; then
+  if $releaseChanged; then
+    echo "New release with no changes to managed files."
+  elif ! $upgradeChannels; then
     echo "Configuration is already up to date."
     exit 0
   fi
@@ -108,8 +188,12 @@ fi
 diff -qr --no-dereference before /etc/nixos
 
 restore() {
-  if [[ $1 == switch ]] && $upgradeSources; then
-    mv -T --exchange candidate /etc/nixos
+  if [[ $1 == switch ]]; then
+    if $upgradeSources; then mv -T --exchange candidate /etc/nixos; fi
+    if $upgradeChannels && [[ ! $channels -ef $profile ]]; then
+      nix-env --profile "$profile" --set "$channels" ||
+        echo "Could not restore the desktop channels at $channels. Check the root profile." >&2
+    fi
   fi
   echo "Restoring previous system."
   nixos-rebuild "$1" --store-path "$previous"
@@ -129,6 +213,10 @@ if $upgradeSources; then mv -T --exchange candidate /etc/nixos; fi
 trap 'restore switch' EXIT
 nixos-rebuild switch --store-path "$system"
 if $upgradeChannels; then nix-env --profile "$profile" --set "$staged"; fi
+if (( ${#refUpdates[@]} )); then
+  # Advance both sources together, conditional on the releases we reviewed.
+  printf '%s\n' "${refUpdates[@]}" | repo_git update-ref --stdin
+fi
 trap - EXIT
 if $upgradeSources; then
   rm -rf before result desktop

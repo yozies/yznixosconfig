@@ -21,6 +21,23 @@ tracked inputs, including local edits, to a temporary directory on the
 target. Add new source files to Git's index before testing. Remove private
 data from test inputs. The remote command needs no sudo or Git credentials.
 
+## Signed releases
+
+You can develop on any Git branch while the installed configuration stays
+on stable releases. Neither check requires publishing a commit or changing
+NixOS channels. Run only reviewed code on a trusted test host. For a live
+trial of a development commit use a disposable VM and the
+[manual installation path](../INSTALL.md#prepare-the-machine). Keep the
+host's `/etc/nixos` independent of the working checkout.
+
+Both suites run [the release tests](config-releases.sh) in a Nix sandbox.
+Temporary SSH keys, a signing agent and two local Git repositories exercise
+enrolment, numeric version ordering, unsigned development commits, invalid
+or relabelled tags, separate signer lists, rewinds and divergent history.
+The tests simulate NixOS commands to check review, activation failures and
+rollback of the sources, channels and accepted versions. No signing secret
+is required from the operator.
+
 ## Disposable VM
 
 For an installation test, use a fresh Q35 UEFI VM with a new OVMF variable

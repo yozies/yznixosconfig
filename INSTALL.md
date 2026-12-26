@@ -6,15 +6,52 @@ The [test guide](tests/README.md) covers disposable virtual machines.
 
 ## Prepare the machine
 
-On the source machine, clone the repository. Review the commit, including
-the disk layout and modules, before using it as root:
+On a trusted source machine, clone the repository:
 
 ```sh
-git clone https://github.com/yozies/yznixosconfig.git
+git clone --no-checkout https://github.com/yozies/yznixosconfig.git
 cd yznixosconfig
-git log -1
 ```
 
+For a [signed release](SECURITY.md#signed-configuration-releases), obtain the
+version, full tag object ID and SSH public key fingerprint through an
+independent trusted channel. Save the single public key as `platform.pub`
+outside the checkout. Substitute the confirmed values and compare the
+fingerprint before continuing:
+
+```sh
+version=v0.1.0
+tag=REPLACE_WITH_FULL_TAG_OBJECT_ID
+pub=../platform.pub
+ssh-keygen -lf "$pub"
+```
+
+Verify the tag and check out the exact signed commit. Stop on any failure:
+
+```sh
+(
+  set -eu
+  [[ $tag =~ ^[0-9a-f]{40}$ ]]
+  test "$(git rev-parse --verify "refs/tags/$version")" = "$tag"
+  signers=$(mktemp)
+  trap 'rm -f "$signers"' EXIT
+  read -r type key _ <<< "$(cat "$pub")"
+  printf 'platform namespaces="git" %s %s\n' "$type" "$key" > "$signers"
+  target=$(git -c gpg.openpgp.program=false -c gpg.x509.program=false \
+    -c gpg.ssh.program=ssh-keygen -c gpg.ssh.allowedSignersFile="$signers" \
+    -c gpg.minTrustLevel=fully verify-tag --format='%(tag) %(type) %(object)' "$tag")
+  read -r name type commit <<< "$target"
+  [[ $name == "$version" && $type == commit ]]
+  git switch --detach "$commit"
+)
+```
+
+For a **manual installation** from a development snapshot, explicitly
+select a separately reviewed commit with `git switch --detach COMMIT_ID`
+instead. This path requires your own source review and works before the
+first release. Never use it to bypass failed release verification.
+
+Review `git log -1`, the disk layout and modules before using them as root.
 Export the reviewed commit, including both starters and the shared modules.
 Keep machine files, credentials and personal profiles out of the archive.
 The target needs no Git credentials.
@@ -512,19 +549,32 @@ personal profiles. The shared platform lives in `modules/`.
 
 ### Optional configuration updates from Git
 
-For repeat updates, [register the repositories once](modules/recipes.md#configuration-updates).
+For repeat updates, [enrol signed releases](modules/recipes.md#configuration-updates)
+once per machine. This requires a trusted public signing key and a confirmed
+starting tag for each registered repository. Leave Git updates off until
+these are available. The daily NixOS upgrade works independently.
+
+**Migrating from branch updates:** stop using the old Git updater. First
+install the reviewed `modules/` using the [manual steps](#manual-changes-and-migration).
+Move the old shallow repository aside for recovery, then enrol in a fresh
+repository. Booting an older generation can restore the old updater; avoid
+Git updates from those generations.
+
 **Super+U → Update everything** includes these sources. To check just Git,
 use **Update configuration only** or `nixos-update-config`.
-The machine fetches `main` into a root-only bare Git repository. There is
-no working checkout to pull or merge. Both sources are staged together
-when the optional personal remote is present. A failed fetch or build
-leaves `/etc/nixos` in place. The Git-only action uses the installed channels.
+The machine fetches stable release tags into a root-only bare Git repository.
+The [signature and history checks](SECURITY.md#signed-configuration-releases)
+apply independently to the platform and optional personal repository.
+Both are staged together. A failed fetch, verification or build leaves
+`/etc/nixos` in place. The Git-only action uses the installed channels.
 
 After a successful switch, the printed directory holds the old source.
 To undo the change, exchange that directory with `/etc/nixos` using
 `sudo mv -T --exchange /etc/nixos-update.XXXXXXXX/previous /etc/nixos`
 (use the actual path), then follow the rebuild steps below. Rolling back
-only the NixOS generation won't restore configuration files.
+only the NixOS generation won't restore configuration files. Neither rollback
+moves the accepted release tags backwards. For a lasting fix, publish a
+revert in a new [signed release](README.md#developing-and-publishing-releases).
 
 ### Manual changes and migration
 

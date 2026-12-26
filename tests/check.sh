@@ -108,6 +108,9 @@ nix-instantiate "${args[@]}" -A additionalStorage --eval --strict
 echo "Checking update failures and recovery"
 nix-build "${args[@]}" -A updates --no-out-link
 
+echo "Checking signed configuration releases and trial rollback"
+nix-build "${args[@]}" -A releases --no-out-link
+
 if [[ $1 == server ]]; then
   echo "Evaluating the installer ISO, platform archive and offline repair tools"
   cp installer.nix RECOVERY.md "$work/"

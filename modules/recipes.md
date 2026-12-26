@@ -8,25 +8,70 @@ settings inside the outer braces. Add imports to the existing `imports` list.
 ## Configuration updates
 
 Super+U → Update everything runs the regular NixOS and application update,
-then checks Home Manager, Stylix and the `main` branch of each configured
-repository. The command is `nixos-update-config --all`. Servers skip the
-desktop modules. The daily service needs no private repository access.
+then checks Home Manager, Stylix and the latest signed release of each
+configured repository. The command is `nixos-update-config --all`. Servers
+skip the desktop modules. Daily updates work without Git or signing keys.
 
-One-time setup: start a root shell with `sudo -i`. Register the public
-platform in a root-only bare repository. No GitHub account or token is needed.
+Git updates are optional. Leave them off until the publisher has signed a
+stable release. Obtain the public SSH release key, its fingerprint and the
+current **tag object ID** (40 hex digits). Confirm the fingerprint and ID
+independently of the download site. Never copy a private release key here.
+
+### Register a repository
+
+Start a root shell with `sudo -i`. Stop on any error. If upgrading from a
+branch-based updater, first install the reviewed new modules manually and
+move the old `/var/lib/nixos-config` aside under a unique name for recovery.
+Start with a fresh bare repository. It stores the full commit history
+leading to each enrolled release. The public platform needs no login.
 
 ```sh
-install -d -m 700 /var/lib/nixos-config
+mkdir -m 700 /var/lib/nixos-config
 cd /var/lib/nixos-config
-git init --bare
+git init --bare --object-format=sha1
 git remote add platform https://github.com/yozies/yznixosconfig.git
-git ls-remote --exit-code platform refs/heads/main
 ```
 
-**Optional private profile.** Skip this section unless your machine already
-imports `./personal/hosts/development` and your repository's `main` branch
-has both `home/` and `hosts/development/`. Create a new read-only deploy
-key for this machine. Keep the private half on the machine.
+### Enrol a release
+
+Save the single public key as `/root/platform.pub`. Substitute the confirmed
+tag object ID. Compare the displayed fingerprint with the trusted one before
+continuing.
+
+```sh
+cd /var/lib/nixos-config
+remote=platform
+tag=REPLACE_WITH_FULL_TAG_OBJECT_ID
+ssh-keygen -lf "/root/$remote.pub"
+```
+
+Create a separate OpenSSH allowed-signers file for this source:
+
+```sh
+(
+  set -Ceu
+  umask 077
+  read -r type key _ <<< "$(cat "/root/$remote.pub")"
+  printf '%s namespaces="git" %s %s\n' "$remote" "$type" "$key" > "$remote.allowed_signers"
+)
+```
+
+Verify the latest release against both the key and the confirmed ID:
+
+```sh
+nixos-update-config --enrol "$remote" "$tag"
+```
+
+This establishes the oldest acceptable release without changing the system.
+It refuses to reset an existing record. If a newer release appeared during
+setup, confirm its ID independently before retrying the last command.
+
+### Optional private profile
+
+Skip this section to keep the personal profile local. Only register a
+repository if the machine already imports `./personal/hosts/development`
+and the separately signed release contains `home/` and `hosts/development/`.
+Create a read-only deploy key for this machine. Use it only for downloads.
 
 ```sh
 install -d -m 700 ~/.ssh
@@ -54,20 +99,27 @@ before accepting it.
 ```sh
 cd /var/lib/nixos-config
 git remote add personal personal-github:OWNER/REPOSITORY.git
-git ls-remote --exit-code personal refs/heads/main
 ```
 
-**Run an update.** Type `exit`, then choose Update everything. To fetch just the repositories,
+Repeat [Enrol a release](#enrol-a-release) using `remote=personal`,
+`/root/personal.pub` and the private repository's own release ID.
+Both sources must verify before the updater will build.
+
+### Review and apply
+
+Type `exit`, then choose Update everything. To fetch just the repositories,
 choose Update configuration only or run `nixos-update-config`.
+Check the displayed releases and commit IDs. If verification fails, stop
+and investigate. Preserve the trusted keys and accepted releases.
 Press `q` to leave the diff.
 Review local changes carefully: the update replaces `modules/` and, only
 with the personal remote, `personal/home/` and `personal/hosts/development/`.
 Machine settings, hardware and disk selection stay local.
 
-The first `y` builds and tests changes as root. Review the source and commit
-IDs before approving. Check the running system, then answer `y`
-within five minutes to keep it. Declining or timing out cancels the trial
-and keeps the regular software update. Save the printed path to the old files.
+The first `y` builds and tests changes as root. Check the running system,
+then answer `y` within five minutes to keep it. Declining or timing out
+cancels the trial and keeps the regular software update. Save the printed
+path to the old files.
 
 ## Personal configuration
 

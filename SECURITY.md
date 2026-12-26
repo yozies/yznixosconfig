@@ -154,10 +154,43 @@ For a private profile, use a root-owned read-only credential scoped to that
 repository. Verify the SSH host key before first use. Keep tokens out of
 remote URLs. Only the interactive command contacts these remotes.
 
-The updater fetches the current `main` branch and prints its commit ID. It
-does not authenticate a commit signer. Review the exact changes and the
-origin of any desktop channel updates **before** approving the build and test.
-This first approval executes code as root. Rejecting the trial afterwards
+### Signed configuration releases
+
+Each machine [enrols its own sources](modules/recipes.md#configuration-updates).
+Authenticate the public key fingerprint and current tag object ID over a
+trusted channel independent of the repository. A key supplied only by the
+download site would let a compromised site choose its own signer. Keep
+`/var/lib/nixos-config` root-owned (0700), with root-owned
+`platform.allowed_signers` and optional `personal.allowed_signers` files
+(0600). Use different release keys for unrelated repositories. Anyone with
+an authorised key for either source can publish code that runs as root.
+
+`nixos-update-config` selects the highest numeric `vMAJOR.MINOR.PATCH` tag
+without leading zeroes. Git and OpenSSH verify its signature, signed version
+and direct commit target. The updater exports that exact commit. A missing,
+invalid or untrusted release stops the update. There is no fallback to an
+earlier tag or branch. Individual development commits can be unsigned.
+
+The first verified tag establishes a minimum version for that source. The
+updater accepts the identical tag again, or a higher version whose commit
+contains the accepted history. It rejects replacements of the same version,
+rewinds and divergent history. After a successful switch it records all
+sources together in a Git transaction under `refs/nixos/accepted/`. Keep
+these references across key changes and manual system rollbacks. After a
+backup restore, confirm the recorded versions are current before updating.
+A server can still withhold releases or prevent updates altogether.
+
+For planned rotation, independently confirm the replacement fingerprint,
+add the new public key on another line in the source's signer file, then
+remove the old entry once the new release is accepted. For suspected
+compromise, stop Git updates, revoke the affected key locally and inspect
+the system and history before resuming. Removing a key on GitHub has no
+effect on machine-local trust.
+
+A tag authenticates a source snapshot. The installer image, channels, other
+dependencies and local edits have their own trust requirements. Review
+the diff and the origin of desktop channel updates **before** approving the
+build and test. This first approval executes code as root. Rejecting a trial
 cannot undo data disclosure or every change to mutable files.
 
 ### SSH key ownership
