@@ -1,4 +1,4 @@
-# yznixos
+# yznixosconfig
 
 NixOS 26.11 configurations for a Niri Wayland workstation or a headless server.
 Both use a manually unlocked LUKS2 disk, Btrfs, signed Limine and daily

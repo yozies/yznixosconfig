@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Use [GitHub's private reporting form](https://github.com/yozies/yznixos/security/advisories/new).
+Use [GitHub's private reporting form](https://github.com/yozies/yznixosconfig/security/advisories/new).
 Include the platform commit, NixOS version, affected role and a minimal
 example with dummy data. Remove keys, credentials, host identifiers and
 personal files. Keep sensitive details out of public issues.

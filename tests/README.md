@@ -1,4 +1,4 @@
-# Testing yznixos
+# Testing yznixosconfig
 
 Start with the [local checks](../README.md#local-checks). The test commands
 use a generic x86-64 QEMU hardware profile, a test disk ID and a temporary

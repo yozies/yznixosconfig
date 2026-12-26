@@ -19,7 +19,7 @@ platform in a root-only bare repository. No GitHub account or token is needed.
 install -d -m 700 /var/lib/nixos-config
 cd /var/lib/nixos-config
 git init --bare
-git remote add platform https://github.com/yozies/yznixos.git
+git remote add platform https://github.com/yozies/yznixosconfig.git
 git ls-remote --exit-code platform refs/heads/main
 ```
 

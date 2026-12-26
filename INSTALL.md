@@ -10,8 +10,8 @@ On the source machine, clone the repository. Review the commit, including
 the disk layout and modules, before using it as root:
 
 ```sh
-git clone https://github.com/yozies/yznixos.git
-cd yznixos
+git clone https://github.com/yozies/yznixosconfig.git
+cd yznixosconfig
 git log -1
 ```
 
