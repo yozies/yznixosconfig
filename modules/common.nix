@@ -1,18 +1,6 @@
 { lib, pkgs, ... }:
-let
-  # git archive substitutes the reviewed commit. A plain source copy has
-  # no reliable revision, and the target doesn't need a Git checkout.
-  revision = "$Format:%H$";
-in
 {
-  imports = [
-    ./security/baseline.nix
-    ./security/lynis.nix
-    ./updates.nix
-  ];
-
-  system.configurationRevision =
-    lib.mkIf (builtins.match "[0-9a-f]{40}" revision != null) (lib.mkDefault revision);
+  imports = [ ./security/baseline.nix ];
 
   # Set your time zone.
   time.timeZone = lib.mkDefault "Europe/London";
@@ -24,6 +12,25 @@ in
   programs.git = {
     enable = true;
     package = lib.mkDefault pkgs.gitMinimal;
+  };
+
+  environment.systemPackages = [ pkgs.lynis pkgs.smartmontools ];
+  environment.etc."lynis/custom.prf".text = ''
+    skip-upgrade-test=yes
+    upload=no
+  '';
+
+  # Follow root's stable NixOS channel. Reboot at the console for LUKS unlock.
+  system.autoUpgrade = {
+    enable = true;
+    dates = "04:40";
+    randomizedDelaySec = "5min";
+    allowReboot = false;
+  };
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 30d";
   };
 
   # Use NixOS's compressed memory defaults. Disk swap is a per-host opt-in.

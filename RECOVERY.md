@@ -1,6 +1,6 @@
 # NixOS recovery
 
-On the custom NixOS installer, `rescue` reopens this guide. The keyboard
+On the recovery USB and custom installer, `rescue` reopens this guide. The keyboard
 layout is UK. In `less`, search with `/`, repeat with `n` and quit with `q`.
 Use a second console with Alt+F2, Alt+F1 to return.
 
@@ -14,11 +14,12 @@ Use a second console with Alt+F2, Alt+F1 to return.
 
 ## Identify the disk
 
-Verify the live media before booting. Secure Boot rejects the unsigned
-NixOS installer. On an enrolled machine use trusted media accepted by
-the existing firmware keys. Check the keyboard layout and any automatic
-mounts or swap before unlocking disks. Other distributions may lack
-`nixos-enter`, which the boot repair instructions require.
+Verify the media against your saved checksum on a trusted machine. Use the
+[signed recovery USB](INSTALL.md#signed-recovery-usb) from the firmware's
+one-time boot menu. Secure Boot rejects the unsigned installer. If the USB
+fails, stop and obtain trusted media accepted by the existing firmware keys.
+Boot repair requires `nixos-enter`. Check that Secure Boot is enabled, the
+keyboard layout is correct and no disk was automatically mounted or used for swap.
 
 Use a trusted console. Run commands one at a time and stop on any error.
 
@@ -117,8 +118,8 @@ the live system. Close the disk, unmount any other volumes and power off
 before removing the USB.
 
 ```sh
-sbctl verify /boot/efi/limine/BOOTX64.EFI
 exit
+sbverify --cert /mnt/var/lib/sbctl/keys/db/db.pem /mnt/boot/efi/limine/BOOTX64.EFI
 efibootmgr
 umount -R /mnt
 cryptsetup close cryptroot
@@ -127,6 +128,13 @@ cryptsetup close cryptroot
 After boot, check `sudo sbctl status` and `systemctl --failed`. Correct
 the broken configuration before the next update. Rolling back a generation
 leaves `/etc/nixos`, channels and user data in place.
+
+An older generation can restore former `wheel` memberships or remove a
+newer login while leaving its home intact. Check `getent group wheel`.
+After restoring an account, compare `id -u alex` with `stat -c %u /home/alex`
+and check `sudo passwd -S alex`, substituting the actual login. If ownership
+matches and the password is unexpectedly locked (`L`), set a new one with
+`sudo passwd alex`.
 
 ## Restore a Restic snapshot
 

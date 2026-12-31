@@ -20,8 +20,9 @@ in
       message = "The firewall must be enabled.";
     }
     {
-      assertion = config.security.sudo.wheelNeedsPassword;
-      message = "Wheel members must authenticate for sudo.";
+      # Enabling sudo-rs disables sudo and uses a different set of options.
+      assertion = config.security.sudo.enable && config.security.sudo.wheelNeedsPassword;
+      message = "Keep standard sudo enabled and require wheel members to authenticate.";
     }
     {
       assertion = config.nix.settings.sandbox == true;
@@ -30,6 +31,11 @@ in
     {
       assertion = !ssh.enable || lib.matchAttrs sshPolicy ssh.settings;
       message = "SSH must reject root, password and keyboard-interactive login.";
+    }
+    {
+      # Stage 1 has its own SSH daemon, root login and host keys on the ESP.
+      assertion = !config.boot.initrd.network.ssh.enable;
+      message = "Initrd SSH is prohibited. Unlock the disk at the console.";
     }
   ];
 

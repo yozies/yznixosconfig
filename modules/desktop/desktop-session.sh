@@ -7,6 +7,6 @@ case ${1:-} in
 esac
 
 choice=$(printf '%s\nCancel\n' "$label" |
-  desktop-menu --dmenu --placeholder="$label now?") || exit 0
+  walker --dmenu --maxheight=120 --placeholder="$label now?") || exit 0
 [[ $choice == "$label" ]] || exit 0
 exec systemctl "${command[@]}"

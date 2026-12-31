@@ -1,8 +1,6 @@
 { config, ... }:
 {
-  imports = [ ./specialized.nix ];
-
-  services.gvfs.enable = false;
+  imports = [ ../workstation.nix ../security/dedicated.nix ];
 
   # Another desktop package can also enable UDisks2 independently of GVfs.
   assertions = [

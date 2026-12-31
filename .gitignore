@@ -1,6 +1,5 @@
 /result
 /result-*
-/platform.tar
 /hardware-configuration.nix
 /personal/
 *.bundle
@@ -10,6 +9,7 @@
 *.iso
 *.raw
 *.img
+*.[eE][fF][iI]
 *.pem
 *.key
 *.private

@@ -11,7 +11,7 @@ case ${1:-}:${2:-} in
     exec herdr tab create --cwd "$PWD" --focus >/dev/null
     ;;
   herdr:layout) command="terminal-layout herdr" ;;
-  herdr:updates) command="nixos-update-config --all" ;;
+  herdr:updates) command="sudo systemctl --verbose --output=cat start nixos-upgrade.service" ;;
   *) exit 2 ;;
 esac
 

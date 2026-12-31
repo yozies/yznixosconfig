@@ -1,5 +1,20 @@
 spawn-at-startup "ashell"
 
+cursor {
+    xcursor-theme "Bibata-Modern-Ice"
+    xcursor-size 24
+}
+
+layout {
+    gaps 8
+    background-color "#1a1b26"
+    focus-ring {
+        width 2
+        active-color "#7aa2f7"
+        inactive-color "#2f3549"
+    }
+}
+
 hotkey-overlay {
     hide-not-bound
 }
@@ -18,23 +33,22 @@ window-rule {
 
 // Niri's Mod is Super on a native session, including the KVM guest.
 binds {
-    Mod+Return repeat=false hotkey-overlay-title="Open a terminal" { spawn "desktop-terminal" "foot"; }
+    Mod+Return repeat=false hotkey-overlay-title="Open a terminal (same folder in Foot: Ctrl+Shift+N)" { spawn "foot"; }
     Mod+Alt+Return repeat=false hotkey-overlay-title="Open tmux" { spawn "desktop-terminal" "tmux"; }
     Mod+Ctrl+Return repeat=false hotkey-overlay-title="Open or focus Herdr" { spawn "desktop-terminal" "herdr"; }
     Mod+Alt+K repeat=false hotkey-overlay-title="Search tmux shortcuts" { spawn "terminal-shortcuts" "tmux"; }
     Mod+Ctrl+K repeat=false hotkey-overlay-title="Search Herdr shortcuts" { spawn "terminal-shortcuts" "herdr"; }
-    Mod+D repeat=false hotkey-overlay-title="Search apps and actions" { spawn "desktop-menu"; }
-    Mod+Alt+Space repeat=false hotkey-overlay-title="Run an application" { spawn "desktop-menu" "--provider" "desktopapplications"; }
-    Mod+Shift+F repeat=false hotkey-overlay-title="Open COSMIC Files" { spawn "cosmic-files"; }
-    Mod+Alt+Shift+F repeat=false hotkey-overlay-title="Open files in the terminal directory" { spawn "desktop-terminal" "files"; }
+    Mod+D repeat=false hotkey-overlay-title="Search apps and actions" { spawn "walker"; }
+    Mod+Alt+Space repeat=false hotkey-overlay-title="Run an application" { spawn "walker" "--provider" "desktopapplications"; }
+    Mod+Shift+F repeat=false hotkey-overlay-title="Open Files (Foot folder: Super+Alt+Shift+F)" { spawn "cosmic-files"; }
     Mod+Shift+Return repeat=false hotkey-overlay-title="Open Firefox" { spawn "firefox"; }
     Mod+Shift+Alt+B repeat=false hotkey-overlay-title="Open a private window" { spawn "firefox" "--private-window"; }
     Mod+Shift+N repeat=false hotkey-overlay-title="Open text editor" { spawn "cosmic-edit"; }
     Mod+Shift+Q repeat=false hotkey-overlay-title="Open calculator" { spawn "gnome-calculator"; }
     Mod+Shift+T repeat=false hotkey-overlay-title="Monitor system activity" { spawn "foot" "btm"; }
-    Mod+Ctrl+E repeat=false hotkey-overlay-title="Copy an emoji" { spawn "desktop-menu" "--provider" "symbols"; }
-    Mod+U repeat=false hotkey-overlay-title="System Updates" { spawn "nixos-updates"; }
-    Mod+Escape repeat=false hotkey-overlay-title="System menu" { spawn "desktop-menu" "--provider" "menus:system"; }
+    Mod+Ctrl+E repeat=false hotkey-overlay-title="Copy an emoji" { spawn "walker" "--provider" "symbols"; }
+    Mod+U repeat=false hotkey-overlay-title="System Updates" { spawn "walker" "--provider" "menus:updates"; }
+    Mod+Escape repeat=false hotkey-overlay-title="System menu" { spawn "walker" "--provider" "menus:system"; }
     Mod+Ctrl+L repeat=false hotkey-overlay-title="Lock the screen" { spawn "swaylock"; }
     Mod+Shift+Space repeat=false hotkey-overlay-title="Toggle the bar" { spawn "ashell" "msg" "toggle-visibility"; }
     Mod+K repeat=false { show-hotkey-overlay; }
@@ -60,7 +74,7 @@ binds {
     XF86AudioNext repeat=false { spawn "playerctl" "next"; }
     XF86AudioPrev repeat=false { spawn "playerctl" "previous"; }
 
-    Mod+Ctrl+C repeat=false hotkey-overlay-title="Capture menu" { spawn "desktop-menu" "--provider" "menus:capture"; }
+    Mod+Ctrl+C repeat=false hotkey-overlay-title="Capture menu" { spawn "walker" "--provider" "menus:capture"; }
     Print hotkey-overlay-title="Screenshot region (Ctrl: screen, Alt: window)" { screenshot; }
     Mod+Ctrl+Alt+C { screenshot; }
     Ctrl+Print { screenshot-screen; }

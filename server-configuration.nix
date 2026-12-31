@@ -6,7 +6,8 @@ in
   imports = [
     ./hardware-configuration.nix
     ./disk-config.nix
-    ./modules/common.nix
+    ./modules/profiles/server.nix
+    (import ./modules/server-opencode.nix user) # Remove after troubleshooting.
   ];
 
   networking.hostName = "server";

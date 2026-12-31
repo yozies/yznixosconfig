@@ -1,204 +1,65 @@
 # Security boundaries
 
-## Reporting a vulnerability
-
-Use [GitHub's private reporting form](https://github.com/yozies/yznixosconfig/security/advisories/new).
-Include the platform commit, NixOS version, affected role and a minimal
-example with dummy data. Remove keys, credentials, host identifiers and
-personal files. Keep sensitive details out of public issues.
+Use [private reporting](https://github.com/yozies/yznixosconfig/security/advisories/new)
+for vulnerabilities. Include the platform commit, NixOS version, profile
+and a minimal example with dummy data. Remove identifiers and secrets.
 
 ## Policies
 
-Hosts select policies with ordinary NixOS imports. Each row adds to the
-preceding one. The [role codes](README.md#install) describe the intended
-use; changing a hostname does not change policy.
+The [profiles](modules/profiles) select policy by import. **Required** and
+**prohibited** are enforced on the corresponding merged NixOS settings.
+Defaults can be changed locally. **Omitted** means the profile leaves a
+feature out without forbidding it. See the [profile checks](tests/default.nix).
 
-| Policy | Scope | Controls |
-| --- | --- | --- |
-| [Enterprise](modules/security/baseline.nix) | All machines | Require the firewall, full Nix sandbox and password authentication for wheel sudo. Restrict kernel logs and pointers. Disable root, password and keyboard-interactive SSH login if the host enables SSH. |
-| [Specialized](modules/security/specialized.nix) | Dedicated workstations | Only wheel members can execute `sudo`. Reject an enabled SSH server. |
-| [Privileged](modules/security/privileged.nix) | Administration workstations | Disable GVfs and reject GVfs or UDisks2 enabled by another module. |
+| Control | Enterprise (EAW) | Specialized (SAW) | Privileged (PAW) | Server (SRV) |
+| --- | --- | --- | --- | --- |
+| Manual LUKS unlock and signed Limine | Required | Required | Required | Required |
+| Default swap | ZRAM only | ZRAM only | ZRAM only | ZRAM only |
+| Firewall and full Nix build sandbox | Required | Required | Required | Required |
+| Starter account in `wheel` | Yes | Yes | Yes | Yes |
+| Standard sudo and `wheel` password | Required | Required | Required | Required |
+| Restrict sudo execution to `wheel` | Off by default | Required | Required | Off by default |
+| SSH during disk unlock (initrd) | Prohibited | Prohibited | Prohibited | Prohibited |
+| SSH server | Off by default | Prohibited | Prohibited | Off by default |
+| SSH keys in home directories (starters) | Off by default | No SSH server | No SSH server | Off by default |
+| Root, password or keyboard-interactive SSH login | Prohibited | Prohibited | Prohibited | Prohibited |
+| Daily upgrades | On by default | On by default | On by default | On by default |
+| Automatic reboot | Off by default | Off by default | Off by default | Off by default |
+| Shared configuration updates | Manual | Manual | Manual | Manual |
+| Home Manager desktop lock | 10 min and before sleep | 10 min and before sleep | 10 min and before sleep | Omitted |
+| GVfs and UDisks2 | On by default | On by default | Prohibited | Omitted |
+| On-demand disk checks | Baobab and `smartctl` | Baobab and `smartctl` | Baobab and `smartctl` | `smartctl` |
+| OpenCode and `c` | Per-account opt-out | Per-account opt-out | Per-account opt-out | Starter operator only |
+| Herdr integration | With OpenCode | With OpenCode | With OpenCode | Omitted |
 
-The Privileged policy removes desktop drive integration. It does not
-block USB hardware. Before privileged use, verify device policy, recovery
-and administrator access on dedicated hardware.
+Microsoft's [original PAW guidance](https://learn.microsoft.com/en-us/security/privileged-access-workstations/legacy-privileged-access-devices)
+and [security levels](https://learn.microsoft.com/en-us/security/privileged-access-workstations/privileged-access-security-levels)
+inspire the workstation roles. These starters retain a local administrator
+on dedicated workstations and omit Microsoft's [application and website restrictions](https://learn.microsoft.com/en-us/security/privileged-access-workstations/privileged-access-devices).
+Disabling desktop drive mounting leaves USB hardware accessible. Assess
+account separation, browsing, credentials and device policy before privileged use.
 
-## OpenCode
+## Access and trust
 
-Every enrolled Enterprise, Specialized and Privileged workstation account
-gets the OpenCode CLI. Servers omit it. The platform supplies no provider
-credentials and starts no service at login. Running `c` starts or reuses
-OpenCode's [per-user background service](https://opencode.ai/docs/cli#background-service).
+The [baseline](modules/security/baseline.nix) restricts kernel logs and
+pointers. The starters use root-only Nix trust, signed binary cache paths
+and sandboxing. Anyone who can change evaluated modules can run code as
+root. Keep `/etc/nixos`, including optional personal profiles, root-owned.
+Keep secrets out of Git, the Nix store, boot arguments and the initrd.
+The sudo checks cover the standard NixOS sudo options. Review any extra
+sudoers, PAM or Polkit rules separately. Accounts outside Home Manager can
+still start Niri and lack the shared idle lock.
 
-Check the selected provider before sending a prompt. OpenCode can select a
-hosted model even when signed out. Session sharing is disabled by default,
-but the provider can receive prompts, file contents and command output.
-OpenCode can read ordinary project files without asking.
+Installs and [manual updates](INSTALL.md#existing-machines) trust GitHub
+and anyone with write access to `main`. Limit writers, use passkeys or
+two-factor authentication, protect `main` and review the changes before
+rebuilding. Even `nixos-rebuild test` can change data permanently.
 
-The [permission prompts](https://opencode.ai/docs/permissions) let you review
-shell commands, edits and access to external directories. Project and agent
-settings can change these defaults, and **Allow always** saves approvals.
-Approved commands run with the account's access, including its network
-connections and SSH agent.
+## SSH access
 
-On a SAW or PAW, keep administrative credentials out of the account used
-for OpenCode. Prefer a separate non-wheel login with only the files needed
-for the task. Never run OpenCode under `sudo` or supply keys, passphrases
-or recovery material. [Opt out](modules/recipes.md#opencode) on accounts
-that handle privileged access.
-
-## Checking a running machine
-
-The workstation's **Super+D → Security** menu reads the running system.
-`sbctl status` reports firmware state. `lsblk` follows the device behind
-`/` to its LUKS container. The firewall row reports the service state,
-not a test of individual rules. **Scheduled** means the update timer is
-active; failed and overdue updates take precedence. Incoming SSH depends
-on the host policy. A TPM is optional.
-
-**Service isolation** runs `systemd-analyze security`. Lower exposure
-scores indicate tighter systemd sandboxing. A service that needs broad
-system access can score highly by design. These scores don't measure
-software vulnerabilities or give the machine an overall security grade.
-
-Both roles include [Lynis](modules/recipes.md#full-security-audit). An audit
-runs as root only on request for checks such as LUKS detection. Its
-[profile](modules/security/lynis.nix)
-selects the machine role, disables report uploads and leaves Lynis updates
-to NixOS. The menu only checks for a report until an administrator requests
-the findings. Treat them as suggestions: some tests assume conventional
-Linux paths or package managers. Apply relevant changes through NixOS.
-
-## Disk and boot protection
-
-The Enterprise baseline requires [signed Limine](modules/security/secure-boot.nix)
-and [encrypted storage](modules/security/storage.nix) on every machine.
-`/`, `/home`, `/nix` and optional `/swap` share one Btrfs filesystem on a
-manually unlocked LUKS2 container. Directories and subvolumes are both supported.
-
-The checks use each enabled `fileSystems` entry's effective `mountPoint`,
-including nested mounts such as `/home/operator` and `/var/lib/sbctl/keys`.
-Only the FAT EFI System Partition and memory-backed `tmpfs` are exempt
-from the direct `/dev/mapper/<name>` requirement. Additional data disks
-need their own LUKS mappings. The standard layout excludes intervening
-LVM, bind and network mounts in `fileSystems`.
-
-Use the typed NixOS LUKS options for these mappings. The checks reject
-`keyFile`, `tryEmptyPassphrase` and raw `crypttabExtraOpts`, which can
-enable automatic unlock.
-
-ZRAM stays in memory. The only supported `swapDevices` entry is the
-[optional swap file](INSTALL.md#optional-disk-swap) at `/swap/swapfile`
-on the encrypted root filesystem. Check the actual backing device before
-enabling it. These checks cover the NixOS declarations, not arbitrary
-mounts or swap activated at runtime.
-
-At installation, verify LUKS2, a manual unlock prompt, an independent
-recovery passphrase and firmware signature enforcement. Nix evaluation
-cannot inspect the disk's key slots or the machine's firmware.
-
-Use `cryptsetup luksDump` to [verify the target](INSTALL.md#verify-the-target)
-has two passphrase slots and no automatic unlock tokens. Test both
-passphrases separately. Keep the recovery passphrase offline and protect
-any LUKS header backup like a key. Enrol the signing keys in firmware
-before first boot.
-
-The [Disko layout](modules/disk.nix) targets partitions by whole-disk ID,
-so a second disk with the same labels cannot redirect the mounts. Formatting
-refuses detected signatures or partitions. Still check the drive's serial:
-an empty signature scan cannot prove a disk contains no valuable data.
-
-The EFI System Partition is readable without unlocking
-the disk. Keep secrets out of boot parameters and the initrd. Firmware
-checks the signature on Limine. The signed loader binds its configuration
-by hash, and that configuration contains the kernel and initrd hashes.
-
-The signing keys live under `/var/lib/sbctl` on encrypted storage. Root
-can sign new generations, so this protects against offline boot changes,
-not a compromised running administrator. Older signed generations can
-still boot. The VM host controls both the firmware and the console.
-
-## Recovery media
-
-The custom installer contains a readable copy of the platform archive.
-Protect the ISO and its build outputs. Anyone with access to the build
-machine's Nix store can read the inputs. The installer disables SSH and
-allows passwordless sudo at the console. A live administrator can overwrite
-disks and access unlocked data. LUKS still requires a passphrase.
-
-Secure Boot rejects the unsigned installer. Before relying on another
-distribution, test that it boots with the machine's existing trust settings
-and has the tools for the intended repair. General disk utilities can copy
-files; the [NixOS boot repair](RECOVERY.md#repair-boot) also needs `nixos-enter`.
-Keep Secure Boot enabled and the existing firmware keys intact.
-
-Verify the medium against a trusted source before entering any secret.
-Keep the console, including remote management, under your control.
-`nixos-enter` runs code from the installed system: avoid it if compromise
-is suspected.
-
-## Accounts and configuration
-
-Both [installation starters](INSTALL.md) create one local administrator
-and leave SSH disabled. Supply authorised keys on the destination machine.
-Keep passwords, private keys and other secrets out of Nix expressions,
-the Nix store and Git history. Other users can read store contents, including
-identity details embedded in generated configuration files.
-
-Review changes before putting them in root-owned `/etc/nixos`. This includes
-optional Home Manager profiles: the unattended rebuild evaluates that code
-as root. Avoid imports from user-writable checkouts.
-
-The public platform needs no credentials for [on-demand configuration updates](modules/recipes.md#configuration-updates).
-For a private profile, use a root-owned read-only credential scoped to that
-repository. Verify the SSH host key before first use. Keep tokens out of
-remote URLs. Only the interactive command contacts these remotes.
-
-### Signed configuration releases
-
-Each machine [enrols its own sources](modules/recipes.md#configuration-updates).
-Authenticate the public key fingerprint and current tag object ID over a
-trusted channel independent of the repository. A key supplied only by the
-download site would let a compromised site choose its own signer. Keep
-`/var/lib/nixos-config` root-owned (0700), with root-owned
-`platform.allowed_signers` and optional `personal.allowed_signers` files
-(0600). Use different release keys for unrelated repositories. Anyone with
-an authorised key for either source can publish code that runs as root.
-
-`nixos-update-config` selects the highest numeric `vMAJOR.MINOR.PATCH` tag
-without leading zeroes. Git and OpenSSH verify its signature, signed version
-and direct commit target. The updater exports that exact commit. A missing,
-invalid or untrusted release stops the update. There is no fallback to an
-earlier tag or branch. Individual development commits can be unsigned.
-
-The first verified tag establishes a minimum version for that source. The
-updater accepts the identical tag again, or a higher version whose commit
-contains the accepted history. It rejects replacements of the same version,
-rewinds and divergent history. After a successful switch it records all
-sources together in a Git transaction under `refs/nixos/accepted/`. Keep
-these references across key changes and manual system rollbacks. After a
-backup restore, confirm the recorded versions are current before updating.
-A server can still withhold releases or prevent updates altogether.
-
-For planned rotation, independently confirm the replacement fingerprint,
-add the new public key on another line in the source's signer file, then
-remove the old entry once the new release is accepted. For suspected
-compromise, stop Git updates, revoke the affected key locally and inspect
-the system and history before resuming. Removing a key on GitHub has no
-effect on machine-local trust.
-
-A tag authenticates a source snapshot. The installer image, channels, other
-dependencies and local edits have their own trust requirements. Review
-the diff and the origin of desktop channel updates **before** approving the
-build and test. This first approval executes code as root. Rejecting a trial
-cannot undo data disclosure or every change to mutable files.
-
-### SSH key ownership
-
-Incoming SSH is an explicit host decision on Enterprise workstations and
-servers. Both starters disable home-directory key files. For example, after
-verifying the connecting device's public key fingerprint through a trusted
-channel, save that public key as `/etc/nixos/operator.pub` and add:
+All four profiles require console unlock. Only Enterprise and Server allow
+incoming SSH after boot. Verify a public key out of
+band, save it as `/etc/nixos/operator.pub` and adapt the login:
 
 ```nix
 services.openssh = {
@@ -208,28 +69,64 @@ services.openssh = {
 users.users.operator.openssh.authorizedKeys.keyFiles = [ ./operator.pub ];
 ```
 
-Substitute the actual account. Enabling SSH opens TCP port 22 by default.
-Check the host fingerprint at the console. Test another connection before
-closing the first one. Remove revoked keys locally and rebuild; a rollback
-can restore old keys. Specialized and Privileged workstations prohibit SSH
-servers.
+Enabling SSH opens TCP 22 by default. Verify the host fingerprint and
+test a second connection. A rollback can restore old authorised keys.
 
-## Backup access
+## OpenCode
 
-For [optional backups](INSTALL.md#optional-backups), give each machine access
-only to its own repository. Enforce append-only access at the destination
-where supported. Manage retention with separate administrative credentials:
-encryption alone does not prevent a client from deleting snapshots.
+`c` starts [OpenCode](https://opencode.ai/docs/cli#background-service)
+under the local account. It can read project files and send prompts,
+files and command output to a hosted provider. Sharing is disabled.
+Shell commands, edits and external directory access prompt by default.
+Keep privileged credentials and SSH agents separate. Never run OpenCode
+with sudo. Review [saved permissions](https://opencode.ai/docs/permissions);
+opting out does not delete saved sessions or revoke provider credentials.
 
-Use `restic key add` from a trusted maintenance system to add an independent
-recovery password. Keep it and the information needed to reach the repository
-offline, separate from the client. The backup excludes `/var/lib/restic-client`
-even if you add `/var/lib` to the backup set. Keep recovery material out of
-the backup set, Git and the Nix store.
+On workstations, project settings can override the account defaults.
+[Opt out](modules/recipes.md#personal-configuration) on sensitive accounts.
+The terminal plugin reports the session ID and status to Herdr's local
+socket. Herdr saves the ID to resume the session when restoring a pane.
 
-## Virtual machines
+The [Server starter](server-configuration.nix) adds the package and Bash
+alias only to the chosen login. The [settings](modules/opencode-settings.nix)
+in `/etc/opencode/opencode.json` apply to all local OpenCode users and take
+precedence over project settings.
 
-The host controls virtual storage, firmware, consoles and guest agents.
-Use separate test credentials and a [disposable disk and firmware](tests/README.md).
-Avoid shared folders, clipboard integration and forwarded ports when testing
-dedicated workstation policies.
+## Disk and boot protection
+
+[Disko](modules/disk.nix) uses the whole-disk ID and refuses detected
+partitions or signatures. Verify the serial yourself. The [storage policy](modules/security/storage.nix)
+requires direct manual LUKS mappings for declared filesystems except the
+FAT ESP and tmpfs. `/`, `/home`, `/nix` and optional `/swap` share Btrfs.
+Only `/swap/swapfile` is supported for disk swap. Raw crypttab options,
+key files and empty-passphrase attempts are rejected. Runtime mounts,
+key slots, automatic unlock tokens and firmware require separate checks.
+
+The ESP is readable. Firmware verifies [signed Limine](modules/security/secure-boot.nix),
+which binds its configuration and the kernel and initrd hashes. Root can
+sign new generations with the machine's encrypted `/var/lib/sbctl` keys.
+Older signed generations can still boot. Preserve both unlock credentials
+and the signing keys. Protect header backups like keys.
+
+Before `boot` and `switch`, NixOS tries configuration enrolment and signing
+on a temporary copy of Limine. It checks the installed EFI signature against
+the local certificate afterwards. This catches missing or broken keys before
+replacement. A failed write can still damage the ESP. These checks cannot
+prove that the firmware trusts the certificate or enforces Secure Boot.
+
+## Recovery media
+
+Secure Boot rejects the unsigned installer. The [recovery USB](INSTALL.md#signed-recovery-usb)
+uses a single signed EFI image containing its kernel, boot arguments and
+live system. Sign only reviewed builds. Both media allow passwordless
+console administration. Anyone with a copy of the signed image can boot
+it on a machine trusting that key. LUKS still requires a passphrase.
+Keep the USB offline and secure, verify it before use and replace stale copies.
+
+[Boot repair](RECOVERY.md#repair-boot) uses `nixos-enter`, which executes
+installed code. Avoid it on a suspected compromise. A VM host controls
+the guest's firmware and console.
+
+For [Restic](modules/recipes.md#backups), prefer a separate append-only
+destination per machine, independent retention and offline recovery
+credentials. Keep `/var/lib/restic-client` out of backups.

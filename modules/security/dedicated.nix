@@ -1,6 +1,6 @@
 { config, ... }:
 {
-  # Only administrators need to run sudo on dedicated workstations.
+  # Both dedicated profiles require local administration.
   security.sudo.execWheelOnly = true;
 
   assertions = [

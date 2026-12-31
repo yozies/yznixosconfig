@@ -10,8 +10,9 @@ the configuration.
   Copyright (c) 2017-2026 Home Manager contributors
 - [Disko](https://github.com/nix-community/disko/tree/v1.13.0):
   Copyright (c) 2018, 2019, 2022–2024 Nix community projects
-- [Stylix](https://github.com/nix-community/stylix/tree/release-26.11):
-  Copyright (c) 2020-2026 Daniel Thwaites and the Stylix contributors
+- [Tokyo Night Dark](https://github.com/tinted-theming/schemes/blob/43dd14f6466a782bd57419fdfb5f398c74d6ac53/base16/tokyo-night-dark.yaml):
+  Base16 palette by Michaël Ball, with local accent changes.
+  Copyright (c) 2022 Tinted Theming (https://github.com/tinted-theming), MIT
 - [Omarchy](https://github.com/omacom/omarchy/tree/ce72105dcd52e2708d291c824a55683700d11928):
   Copyright (c) David Heinemeier Hansson
 
